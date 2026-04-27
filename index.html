@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HubSpot Email Build — AI Agent Workflow</title>
+<style>
+  :root {
+    --midnight: #1B1F22;
+    --orange: #D43D27;
+    --orange-bright: #EE4823;
+    --white: #FFFFFF;
+    --grey-light: #F2F5F6;
+    --grey-mid: #BAC3C7;
+    --grey-dark: #5F6E78;
+    --navy: #2E3C49;
+    --charcoal: #252A30;
+    --blue: #0EACBD;
+    --purple: #516CB3;
+    --green: #8DC63F;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Arial', sans-serif;
+    background: var(--grey-light);
+    color: var(--midnight);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .page-header {
+    background: var(--midnight);
+    padding: 32px 48px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .header-left h1 {
+    color: var(--white);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .header-left p {
+    color: var(--grey-mid);
+    font-size: 13px;
+    margin-top: 6px;
+    font-weight: 400;
+  }
+  .findex-dash {
+    width: 60px;
+    height: 3px;
+    background: var(--orange);
+    margin: 10px 0 0 0;
+  }
+  .legend {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--grey-mid);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* MAIN LAYOUT */
+  .workflow-container {
+    padding: 40px 48px 60px;
+    max-width: 1300px;
+    margin: 0 auto;
+  }
+
+  /* SWIMLANE WRAPPER */
+  .swimlanes {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--grey-mid);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--white);
+    box-shadow: 0 2px 16px rgba(27,31,34,0.08);
+  }
+
+  .swimlane {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    min-height: 130px;
+    border-bottom: 1px solid var(--grey-mid);
+  }
+  .swimlane:last-child { border-bottom: none; }
+
+  .lane-label {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 20px 16px;
+    position: relative;
+  }
+  .lane-label .actor {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 1.3;
+  }
+  .lane-label .actor-sub {
+    font-size: 10px;
+    font-weight: 400;
+    margin-top: 3px;
+    opacity: 0.7;
+  }
+  .lane-label::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 16px;
+    bottom: 16px;
+    width: 1px;
+    background: var(--grey-mid);
+  }
+
+  /* Lane colour themes */
+  .lane-ai .lane-label       { background: #EEF9FA; color: var(--blue); }
+  .lane-human .lane-label    { background: #F5F4FB; color: var(--purple); }
+  .lane-system .lane-label   { background: #F2F5F6; color: var(--grey-dark); }
+  .lane-trigger .lane-label  { background: #FDF4F2; color: var(--orange); }
+
+  .lane-content {
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    position: relative;
+  }
+
+  /* STEP NODES */
+  .step-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 120px;
+    max-width: 140px;
+    flex-shrink: 0;
+  }
+
+  .step-box {
+    width: 112px;
+    padding: 10px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.35;
+    cursor: default;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+    border: 1.5px solid transparent;
+  }
+  .step-box:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.13);
+    z-index: 10;
+  }
+
+  .step-num {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    opacity: 0.55;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+  }
+
+  .step-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .step-desc {
+    font-size: 9.5px;
+    font-weight: 400;
+    opacity: 0.8;
+    line-height: 1.3;
+    margin-top: 3px;
+  }
+
+  /* AI step */
+  .step-ai .step-box {
+    background: #E0F4F7;
+    border-color: var(--blue);
+    color: #0a7a87;
+  }
+  /* Human step */
+  .step-human .step-box {
+    background: #EBE9F5;
+    border-color: var(--purple);
+    color: #3a4e8f;
+  }
+  /* System/auto step */
+  .step-system .step-box {
+    background: var(--grey-light);
+    border-color: var(--grey-mid);
+    color: var(--grey-dark);
+  }
+  /* Gate / decision */
+  .step-gate .step-box {
+    background: #FEF0ED;
+    border-color: var(--orange);
+    color: var(--orange);
+    transform: rotate(0deg);
+  }
+  /* Trigger */
+  .step-trigger .step-box {
+    background: var(--midnight);
+    border-color: var(--midnight);
+    color: var(--white);
+  }
+  /* Complete */
+  .step-done .step-box {
+    background: #EEF5E3;
+    border-color: var(--green);
+    color: #4a7a1a;
+  }
+
+  /* ARROWS between steps */
+  .arrow {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 0 2px;
+  }
+  .arrow svg {
+    display: block;
+  }
+
+  /* Vertical connector between lanes */
+  .v-connector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    position: relative;
+  }
+  .v-connector::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -20px;
+    bottom: -20px;
+    width: 2px;
+    background: var(--grey-mid);
+    z-index: 0;
+  }
+
+  /* Phase labels above sections */
+  .phase-bar {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    background: var(--midnight);
+  }
+  .phase-bar-spacer { background: var(--charcoal); }
+  .phase-labels {
+    display: flex;
+    padding: 8px 24px;
+    gap: 0;
+  }
+  .phase-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--grey-mid);
+    flex: 1;
+    text-align: center;
+  }
+  .phase-label.active {
+    color: var(--orange);
+  }
+
+  /* TOOLTIP */
+  .step-box[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--midnight);
+    color: var(--white);
+    font-size: 10px;
+    font-weight: 400;
+    padding: 7px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+    max-width: 220px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.4;
+    z-index: 100;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    pointer-events: none;
+    border-left: 3px solid var(--orange);
+  }
+  .step-box[data-tip]:hover::before {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: var(--midnight);
+    z-index: 101;
+    pointer-events: none;
+  }
+
+  /* GATE BADGE */
+  .gate-badge {
+    display: inline-block;
+    background: var(--orange);
+    color: var(--white);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2px 6px;
+    border-radius: 10px;
+    margin-top: 5px;
+  }
+
+  /* SECTION DIVIDER */
+  .section-divider {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    height: 6px;
+  }
+  .section-divider-label { background: var(--orange); }
+  .section-divider-body { background: var(--orange); opacity: 0.2; }
+
+  /* NOTES SECTION */
+  .notes-section {
+    margin-top: 36px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+  }
+  .note-card {
+    background: var(--white);
+    border: 1px solid var(--grey-mid);
+    border-radius: 5px;
+    padding: 20px;
+    border-top: 3px solid var(--grey-mid);
+  }
+  .note-card.note-ai { border-top-color: var(--blue); }
+  .note-card.note-human { border-top-color: var(--purple); }
+  .note-card.note-gate { border-top-color: var(--orange); }
+  .note-card h3 {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 12px;
+  }
+  .note-card.note-ai h3 { color: var(--blue); }
+  .note-card.note-human h3 { color: var(--purple); }
+  .note-card.note-gate h3 { color: var(--orange); }
+  .note-card ul {
+    list-style: none;
+    padding: 0;
+  }
+  .note-card ul li {
+    font-size: 11.5px;
+    color: var(--grey-dark);
+    padding: 5px 0;
+    border-bottom: 1px solid var(--grey-light);
+    padding-left: 14px;
+    position: relative;
+    line-height: 1.4;
+  }
+  .note-card ul li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: var(--grey-mid);
+    font-size: 10px;
+  }
+  .note-card ul li:last-child { border-bottom: none; }
+
+  /* FAILURE PATH */
+  .failure-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: #FEF0ED;
+    border: 1px solid #f5b8ae;
+    border-radius: 5px;
+    padding: 14px 18px;
+    margin-top: 20px;
+  }
+  .failure-note .icon {
+    font-size: 18px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .failure-note p {
+    font-size: 11.5px;
+    color: var(--orange);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .failure-note p span {
+    font-weight: 400;
+    color: var(--grey-dark);
+  }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="header-left">
+    <h1>HubSpot Email Build — AI Agent Workflow</h1>
+    <p>End-to-end automation from Jira ticket request to published email</p>
+    <div class="findex-dash"></div>
+  </div>
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#E0F4F7;border:1.5px solid #0EACBD;"></div>
+      AI Agent Step
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#EBE9F5;border:1.5px solid #516CB3;"></div>
+      Human Step
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#F2F5F6;border:1.5px solid #BAC3C7;"></div>
+      Automated / System
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#FEF0ED;border:1.5px solid #D43D27;"></div>
+      Approval Gate
+    </div>
+  </div>
+</div>
+
+<div class="workflow-container">
+
+  <div class="swimlanes">
+
+    <!-- PHASE BAR -->
+    <div class="phase-bar">
+      <div class="phase-bar-spacer"></div>
+      <div class="phase-labels">
+        <div class="phase-label active">1. Intake</div>
+        <div class="phase-label">2. AI Build</div>
+        <div class="phase-label">2. AI Build</div>
+        <div class="phase-label">2. AI Build</div>
+        <div class="phase-label">3. Review</div>
+        <div class="phase-label">3. Review</div>
+        <div class="phase-label">4. Publish</div>
+        <div class="phase-label">4. Publish</div>
+        <div class="phase-label active">5. Done</div>
+      </div>
+    </div>
+
+    <!-- LANE 1: REQUESTER (Human) -->
+    <div class="swimlane lane-human">
+      <div class="lane-label">
+        <span class="actor" style="color:var(--purple)">Requester</span>
+        <span class="actor-sub">Marketing team member</span>
+      </div>
+      <div class="lane-content">
+        <div class="step-row">
+
+          <div class="step step-trigger">
+            <div class="step-box" data-tip="Creates a Jira ticket using a standardised marketing email request template — includes brief, send date, audience intent, and attached assets.">
+              <div class="step-num">Step 1</div>
+              <div class="step-label">Create Jira Ticket</div>
+              <div class="step-desc">Submit email request via standard template</div>
+            </div>
+          </div>
+
+          <div class="arrow">
+            <svg width="32" height="16" viewBox="0 0 32 16"><line x1="0" y1="8" x2="26" y2="8" stroke="#BAC3C7" stroke-width="1.5"/><polygon points="26,4 32,8 26,12" fill="#BAC3C7"/></svg>
+          </div>
+
+          <div class="step step-human">
+            <div class="step-box" data-tip="Ticket must include: subject line, preview text, headline, body copy (final), CTA text + URL, email type (BA or WM), target send date, and all design assets uploaded to Jira.">
+              <div class="step-num">Step 2</div>
+              <div class="step-label">Attach Assets + Copy</div>
+              <div class="step-desc">Upload final copy doc and design assets to ticket</div>
+            </div>
+          </div>
+
+          <div class="arrow">
+            <svg width="32" height="16" viewBox="0 0 32 16"><line x1="0" y1="8" x2="26" y2="8" stroke="#BAC3C7" stroke-width="1.5"/><polygon points="26,4 32,8 26,12" fill="#BAC3C7"/></svg>
+          </div>
+
+          <div class="step step-human">
+            <div class="step-box" data-tip="Requester transitions the Jira ticket to 'Ready for Automation' status to trigger the agent pipeline.">
+              <div class="step-num">Step 3</div>
+              <div class="step-label">Set Ticket Status</div>
+              <div class="step-desc">"Ready for Automation" triggers agent</div>
+            </div>
+          </div>
+
+          <!-- spacer fill -->
+          <div style="flex:1;"></div>
+
+          <!-- approval outcome — far right -->
+          <div class="step step-human">
+            <div class="step-box" data-tip="Reviewer approves or rejects the email draft in HubSpot. On rejection, adds inline comments and transitions Jira ticket back to 'Revision Required'.">
+              <div class="step-num">Step 9</div>
+              <div class="step-label">Approve or Reject</div>
+              <div class="step-desc">Review draft in HubSpot, comment on issues</div>
+            </div>
+            <span class="gate-badge">Approval Gate</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- DIVIDER -->
+    <div class="section-divider">
+      <div class="section-divider-label"></div>
+      <div class="section-divider-body"></div>
+    </div>
+
+    <!-- LANE 2: JIRA AUTOMATION (System) -->
+    <div class="swimlane lane-system">
+      <div class="lane-label">
+        <span class="actor" style="color:var(--grey-dark)">Jira / Webhook</span>
+        <span class="actor-sub">Automated trigger</span>
+      </div>
+      <div class="lane-content">
+        <div class="step-row">
+
+          <div style="min-width:120px;max-width:140px;flex-shrink:0;"></div><!-- spacer step 1 -->
+          <div style="width:32px;flex-shrink:0;"></div>
+          <div style="min-width:120px;max-width:140px;flex-shrink:0;"></div><!-- spacer step 2 -->
+
+          <div class="arrow">
+            <svg width="32" height="16" viewBox="0 0 32 16"><line x1="0" y1="8" x2="26" y2="8" stroke="#BAC3C7" stroke-width="1.5"/><polygon points="26,4 32,8 26,12" fill="#BAC3C7"/></svg>
+          </div>
+
+          <div class="step step-system">
+            <div class="step-box" data-tip="Jira automation rule fires on status change to 'Ready for Automation'. Sends webhook payload to the AI agent orchestrator including ticket ID, attachments metadata, and all field values.">
+              <div class="step-num">Step 4</div>
+              <div class="step-label">Webhook Fires</div>
+              <div class="step-desc">Payload sent to agent orchestrator</div>
+            </div>
+          </div>
+
+          <div style="flex:1;"></div>
+
+          <!-- After approval - notify -->
+          <div class="step step-system">
+            <div class="step-box" data-tip="Agent updates Jira ticket status and posts a comment with HubSpot draft preview URL. Slack/email notification sent to requester.">
+              <div class="step-num">Step 8</div>
+              <div class="step-label">Notify for Review</div>
+              <div class="step-desc">Jira status → "Pending Approval", Slack alert</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- DIVIDER -->
+    <div class="section-divider">
+      <div class="section-divider-label"></div>
+      <div class="section-divider-body"></div>
+    </div>
+
+    <!-- LANE 3: AI AGENT (Core) -->
+    <div class="swimlane lane-ai" style="min-height:160px;">
+      <div class="lane-label">
+        <span class="actor" style="color:var(--blue)">AI Agent</span>
+        <span class="actor-sub">Orchestrator + HubSpot builder</span>
+      </div>
+      <div class="lane-content">
+        <div class="step-row">
+
+          <div style="min-width:120px;max-width:140px;flex-shrink:0;"></div><!-- gap -->
+          <div style="width:32px;flex-shrink:0;"></div>
+          <div style="min-width:120px;max-width:140px;flex-shrink:0;"></div>
+          <div style="width:32px;flex-shrink:0;"></div>
+
+          <!-- step 4 gap -->
+          <div style="min-width:120px;max-width:140px;flex-shrink:0;"></div>
+
+          <div class="arrow">
+            <svg width="32" height="16" viewBox="0 0 32 16"><line x1="0" y1="8" x2="26" y2="8" stroke="#BAC3C7" stroke-width="1.5"/><polygon points="26,4 32,8 26,12" fill="#BAC3C7"/></svg>
+          </div>
+
+          <div class="step step-ai">
+            <div class="step-box" data-tip="Agent reads Jira ticket fields and validates completeness: subject line, preview text, CTA, body copy, assets attached, send date. If required fields missing, ticket is bounced back with specific error comment.">
+              <div class="step-num">Step 5</div>
+              <div class="step-label">Parse + Validate</div>
+              <div class="step-desc">Extract all fields, check required inputs</div>
+            </div>
+          </div>
+
+          <div class="arrow">
+            <svg width="32" height="16" viewBox="0 0 32 16"><line x1="0" y1="8" x2="26" y2="8" stroke="#BAC3C7" stroke-width="1.5"/><polygon points="26,4 32,8 26,12" fill="#BAC3C7"/></svg>
+          </div>
+
+          <div class="step step-ai">
+            <div class="step-box" data-tip="Agent selects the correct HubSpot email template based on division (BA vs WM), email type (newsletter, nurture, campaign), and populates: subject, preview text, headline, body copy, CTA button. Uploads image assets via HubSpot API.">
+              <div class="step-num">Step 6</div>
+              <div class="step-label">Build Email Draft</div>
+              <div class="step-desc">Template selection, copy population, asset upload</div>
+            </div>
+          </div>
+
+          <div class="arrow">
+            <svg width="32" height="16" viewBox="0 0 32 16"><line x1="0" y1="8" x2="26" y2="8" stroke="#BAC3C7" stroke-width="1.5"/><polygon points="26,4 32,8 26,12" fill="#BAC3C7"/></svg>
+          </div>
+
+          <div class="step step-ai">
+            <div class="step-box" data-tip="Agent runs pre-flight checks: link validation (all URLs resolve), spam score assessment, mobile preview render check, unsubscribe link present, sender name/from address correct for division.">
+              <div class="step-num">Step 7</div>
+              <div class="step-label">QA Checks</div>
+              <div class="step-desc">Links, spam score, mobile render, compliance</div>
+            </div>
+          </div>
+
+          <div style="flex:1;"></div>
+
+          <!-- post-approval revision loop -->
+          <div class="step step-ai">
+            <div class="step-box" data-tip="If revisions requested: agent reads reviewer comments from Jira, applies changes to HubSpot draft, re-runs QA, and re-notifies for approval. Loop repeats until approved.">
+              <div class="step-num">Step 10</div>
+              <div class="step-label">Apply Revisions</div>
+              <div class="step-desc">Parse feedback, update draft, re-notify</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- DIVIDER -->
+    <div class="section-divider">
+      <div class="section-divider-label"></div>
+      <div class="section-divider-body"></div>
+    </div>
+
+    <!-- LANE 4: HUMAN - CAMPAIGN MANAGER -->
+    <div class="swimlane lane-human" style="min-height:140px;">
+      <div class="lane-label">
+        <span class="actor" style="color:var(--purple)">Campaign Manager</span>
+        <span class="actor-sub">Zoe / digital team</span>
+      </div>
+      <div class="lane-content">
+        <div class="step-row">
+
+          <!-- spacers to align to correct column position -->
+          <div style="flex:1;"></div>
+
+          <div class="step step-human">
+            <div class="step-box" data-tip="Campaign manager builds the audience segment in HubSpot based on the brief. This step CANNOT be automated — segment logic requires human judgement on list hygiene, suppression rules, and targeting accuracy.">
+              <div class="step-num">Step 11</div>
+              <div class="step-label">Build Audience Segment</div>
+              <div class="step-desc">HubSpot list build — human judgement required</div>
+            </div>
+            <span class="gate-badge">Manual Only</span>
+          </div>
+
+          <div class="arrow">
+            <svg width="32" height="16" viewBox="0 0 32 16"><line x1="0" y1="8" x2="26" y2="8" stroke="#BAC3C7" stroke-width="1.5"/><polygon points="26,4 32,8 26,12" fill="#BAC3C7"/></svg>
+          </div>
+
+          <div class="step step-human">
+            <div class="step-box" data-tip="Campaign manager sets send time in HubSpot, assigns the approved audience segment, confirms UTM parameters are correct, and schedules the email. Final check before sending.">
+              <div class="step-num">Step 12</div>
+              <div class="step-label">Schedule + Assign Audience</div>
+              <div class="step-desc">Set send time, attach segment, confirm UTMs</div>
+            </div>
+            <span class="gate-badge">Manual Only</span>
+          </div>
+
+          <div class="arrow">
+            <svg width="32" height="16" viewBox="0 0 32 16"><line x1="0" y1="8" x2="26" y2="8" stroke="#BAC3C7" stroke-width="1.5"/><polygon points="26,4 32,8 26,12" fill="#BAC3C7"/></svg>
+          </div>
+
+          <div class="step step-done">
+            <div class="step-box" data-tip="HubSpot sends email at scheduled time. Agent updates Jira ticket to 'Sent' and logs send confirmation, estimated recipient count, and HubSpot email ID.">
+              <div class="step-num">Step 13</div>
+              <div class="step-label">Email Scheduled / Sent</div>
+              <div class="step-desc">HubSpot sends, Jira closed</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end swimlanes -->
+
+  <!-- FAILURE PATH NOTE -->
+  <div class="failure-note">
+    <div class="icon">⚠</div>
+    <p>Rejection / revision loop: <span>If Step 9 results in rejection, the reviewer adds structured feedback comments to the Jira ticket and sets status to "Revision Required". The AI agent (Step 10) re-enters the loop, applies changes, re-runs QA, and re-notifies for approval. This loop repeats until the draft is approved. Revision comments must be specific and actionable — free-text comments are parsed by the agent for intent.</span></p>
+  </div>
+
+  <!-- NOTES CARDS -->
+  <div class="notes-section">
+
+    <div class="note-card note-ai">
+      <h3>AI Agent Responsibilities</h3>
+      <ul>
+        <li>Parse Jira ticket fields and validate completeness</li>
+        <li>Select correct HubSpot template by division + email type</li>
+        <li>Populate all copy fields via HubSpot API</li>
+        <li>Upload and position image assets</li>
+        <li>Run QA checks (links, spam score, mobile render)</li>
+        <li>Notify team via Jira comment + Slack on completion</li>
+        <li>Apply structured revision feedback and re-draft</li>
+        <li>Close Jira ticket on send confirmation</li>
+      </ul>
+    </div>
+
+    <div class="note-card note-human">
+      <h3>Human Responsibilities (Non-Negotiable)</h3>
+      <ul>
+        <li>Write and finalise all email copy before ticket creation</li>
+        <li>Supply final design assets (no agent-generated imagery)</li>
+        <li>Review and approve the HubSpot draft before any send</li>
+        <li>Build audience segment in HubSpot (suppression + hygiene)</li>
+        <li>Schedule send and assign audience to email</li>
+        <li>Provide specific, actionable feedback on rejection</li>
+      </ul>
+    </div>
+
+    <div class="note-card note-gate">
+      <h3>Key Constraints + Dependencies</h3>
+      <ul>
+        <li>Jira ticket template must be standardised — required fields enforced</li>
+        <li>HubSpot templates must be pre-built per division + email type</li>
+        <li>Agent needs HubSpot API access with email create + update scopes</li>
+        <li>Agent needs Jira API access to read/write tickets</li>
+        <li>No audience segmentation by AI — list hygiene requires human oversight</li>
+        <li>No scheduling by AI — send time and audience assignment are human gates</li>
+        <li>Spam/compliance check tool integration required (e.g. Mail-Tester API)</li>
+      </ul>
+    </div>
+
+  </div>
+
+</div><!-- end workflow-container -->
+
+</body>
+</html>
